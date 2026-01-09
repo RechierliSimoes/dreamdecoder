@@ -108,11 +108,10 @@ git --version
 git clone https://github.com/seu-usuario/dreamdecoder.git
 cd dreamdecoder
 
-# Backend
+# Backend (Poetry)
 cd backend
-python -m venv venv
-source venv/bin/activate  # Windows: venv\Scripts\activate
-pip install -r requirements.txt
+poetry install
+poetry shell
 
 # Frontend
 cd ../frontend
@@ -227,7 +226,7 @@ Este projeto está sob a licença MIT - veja [LICENSE](LICENSE) para detalhes.
 
 ## 👥 Autores
 
-- **Seu Nome** - *Desenvolvimento inicial* - [seu-github](https://github.com/seu-usuario)
+- **Rechierli Simões** - *Desenvolvimento inicial*
 
 ## 🙏 Agradecimentos
 

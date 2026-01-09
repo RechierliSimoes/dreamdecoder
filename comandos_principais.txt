@@ -1,0 +1,30 @@
+# Setup inicial (EXECUTE ESTE PRIMEIRO!)
+make setup
+
+# Ou manualmente:
+chmod +x scripts/setup.sh
+./scripts/setup.sh
+
+# Desenvolvimento
+make dev              # Inicia backend + frontend
+make dev-backend      # Apenas backend
+make dev-frontend     # Apenas frontend
+
+# Testes
+make test             # Todos os testes
+make test-coverage    # Com coverage
+
+# Qualidade de código
+make lint             # Linting
+make format           # Formatação automática
+make check            # Lint + tests
+
+# Database
+make db-init          # Inicializa DB
+make db-migrate       # Cria migration
+make db-upgrade       # Aplica migrations
+
+# Utilitários
+make clean            # Limpa temporários
+make info             # Info do projeto
+make help             # Lista todos comandos

@@ -1,6 +1,6 @@
 # 🚀 Guia de Setup do DreamDecoder
 
-Este guia irá te ajudar a configurar o ambiente completo do projeto.
+Este guia irá te ajudar a configurar o ambiente completo do projeto usando Poetry e npm.
 
 ## 📋 Pré-requisitos
 
@@ -13,7 +13,7 @@ python --version  # ou python3 --version
 
 # Instalar (Ubuntu/Debian)
 sudo apt update
-sudo apt install python3.9 python3.9-venv python3-pip
+sudo apt install python3.9 python3-pip
 
 # Instalar (macOS com Homebrew)
 brew install python@3.9
@@ -21,7 +21,22 @@ brew install python@3.9
 # Windows: baixar de python.org
 ```
 
-2. **Node.js 18 ou superior**
+2. **Poetry** (gerenciador de dependências Python)
+```bash
+# Linux / macOS / WSL
+curl -sSL https://install.python-poetry.org | python3 -
+
+# Windows (PowerShell como Admin)
+(Invoke-WebRequest -Uri https://install.python-poetry.org -UseBasicParsing).Content | py -
+
+# Adicione ao PATH e verifique
+poetry --version
+
+# Configure Poetry
+poetry config virtualenvs.in-project true
+```
+
+3. **Node.js 18 ou superior**
 ```bash
 # Verificar versão
 node --version
@@ -36,7 +51,7 @@ brew install node@18
 # Windows: baixar de nodejs.org
 ```
 
-3. **Git**
+4. **Git**
 ```bash
 # Verificar versão
 git --version
@@ -65,33 +80,26 @@ git clone git@github.com:seu-usuario/dreamdecoder.git
 cd dreamdecoder
 ```
 
-### 2. Configure o Backend
+### 2. Configure o Backend (Poetry)
 
 ```bash
 # Entre na pasta do backend
 cd backend
 
-# Crie ambiente virtual
-python -m venv venv
+# Instale todas as dependências (produção + desenvolvimento)
+poetry install
+
+# Ou apenas produção (para servidor)
+poetry install --only main
 
 # Ative o ambiente virtual
-# Linux/macOS:
-source venv/bin/activate
-
-# Windows:
-venv\Scripts\activate
-
-# Atualize pip
-pip install --upgrade pip
-
-# Instale dependências
-pip install -r requirements.txt
+poetry shell
 
 # Volte para raiz
 cd ..
 ```
 
-### 3. Configure o Frontend
+### 3. Configure o Frontend (npm)
 
 ```bash
 # Entre na pasta do frontend
@@ -152,26 +160,27 @@ VITE_WS_URL=ws://localhost:8000/ws
 
 ```bash
 cd backend
-source venv/bin/activate  # Windows: venv\Scripts\activate
+poetry shell
 
 # Execute migrations
-python -m alembic upgrade head
+poetry run alembic upgrade head
 
 # Ou crie o banco diretamente
-python init_db.py
+poetry run init-db
 ```
 
 ## 🏃 Executando o Projeto
 
-### Método 1: Terminais Separados
+### Método 1: Terminais Separados (Recomendado)
 
 **Terminal 1 - Backend:**
 ```bash
 cd backend
-source venv/bin/activate  # Windows: venv\Scripts\activate
-python main.py
-# ou
-uvicorn main:app --reload --host 0.0.0.0 --port 8000
+poetry shell
+poetry run python main.py
+
+# Ou diretamente sem shell
+poetry run uvicorn main:app --reload --host 0.0.0.0 --port 8000
 ```
 
 **Terminal 2 - Frontend:**
@@ -193,13 +202,40 @@ chmod +x start.sh
 start.bat
 ```
 
+## 🔧 Comandos Úteis do Poetry
+
+```bash
+cd backend
+
+# Adicionar nova dependência
+poetry add nome-biblioteca
+poetry add --group dev pytest  # dependência de dev
+
+# Atualizar dependências
+poetry update
+
+# Ver dependências instaladas
+poetry show
+poetry show --tree  # árvore de dependências
+
+# Executar comandos sem ativar shell
+poetry run python script.py
+poetry run pytest
+poetry run black .
+
+# Informações do ambiente
+poetry env info
+poetry env list
+```
+
 ## 🔧 Configuração de Hardware (Opcional)
 
 ### OpenBCI
 
 1. **Instale drivers:**
 ```bash
-pip install pyserial brainflow
+cd backend
+poetry add pyserial brainflow
 ```
 
 2. **Configure permissões (Linux):**
@@ -211,7 +247,7 @@ sudo usermod -a -G dialout $USER
 3. **Teste conexão:**
 ```bash
 cd hardware
-python test_openbci.py
+poetry run python test_openbci.py
 ```
 
 ### Muse
@@ -221,40 +257,52 @@ python test_openbci.py
 
 2. **Instale muselsl (Linux/macOS):**
 ```bash
-pip install muselsl
-muselsl list  # Lista dispositivos
+poetry add muselsl
+poetry run muselsl list  # Lista dispositivos
 ```
 
 3. **Teste conexão:**
 ```bash
 cd hardware
-python test_muse.py
+poetry run python test_muse.py
 ```
 
 ## 🧪 Verificando a Instalação
 
 ```bash
-# Backend
+# Backend - testes
 cd backend
-source venv/bin/activate
-pytest
+poetry run pytest
+poetry run pytest --cov  # com coverage
 
-# Frontend
+# Backend - linting
+poetry run black --check .
+poetry run flake8 .
+poetry run mypy .
+
+# Frontend - testes
 cd frontend
 npm test
+npm run test:coverage
 
-# Lint
-cd backend && flake8 .
-cd frontend && npm run lint
+# Frontend - linting
+npm run lint
 ```
 
 ## 🐛 Problemas Comuns
 
-### Erro: "ModuleNotFoundError"
+### Poetry não encontrado após instalação
 ```bash
-# Certifique-se que o venv está ativado
-source venv/bin/activate
-pip install -r requirements.txt
+# Adicione ao PATH
+echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc
+source ~/.bashrc
+```
+
+### Erro: "Poetry could not find a pyproject.toml"
+```bash
+# Certifique-se de estar na pasta backend/
+cd backend
+poetry install
 ```
 
 ### Erro: "Port already in use"
@@ -268,7 +316,7 @@ netstat -ano | findstr :8000
 taskkill /PID <PID> /F
 ```
 
-### Erro: "ENOENT: no such file"
+### Erro: "ENOENT: no such file" (Frontend)
 ```bash
 # Instale dependências novamente
 rm -rf node_modules package-lock.json
@@ -283,6 +331,25 @@ sudo chmod 666 /dev/ttyUSB0
 # Windows - instale drivers CH340/FTDI
 ```
 
+### Poetry install lento
+```bash
+# Ative instalação paralela
+poetry config installer.parallel true
+```
+
+## 🐳 Docker (Opcional)
+
+```bash
+# Build
+docker-compose build
+
+# Run
+docker-compose up
+
+# Stop
+docker-compose down
+```
+
 ## 🔒 Segurança
 
 **NUNCA commite:**
@@ -290,22 +357,40 @@ sudo chmod 666 /dev/ttyUSB0
 - Chaves de API
 - Dados pessoais de EEG
 - Credenciais
+- `poetry.lock` está no git, `.env` NÃO!
 
 Use o `.gitignore` fornecido!
 
 ## 📚 Próximos Passos
 
 1. Leia o [README.md](README.md) para visão geral
-2. Veja [CONTRIBUTING.md](CONTRIBUTING.md) para contribuir
-3. Explore a [documentação da API](docs/api/README.md)
-4. Execute os exemplos em `examples/`
+2. Veja [POETRY_SETUP.md](POETRY_SETUP.md) para detalhes do Poetry
+3. Veja [CONTRIBUTING.md](CONTRIBUTING.md) para contribuir
+4. Explore a [documentação da API](docs/api/README.md)
+5. Execute os exemplos em `examples/`
 
 ## 💬 Ajuda
 
-- Issues: https://github.com/rechierli-simoes/dreamdecoder/issues
-- Discussões: https://github.com/rechierli-simoes/dreamdecoder/discussions
-- Email: rechierliwork14@outlook.com
+- Issues: https://github.com/seu-usuario/dreamdecoder/issues
+- Discussões: https://github.com/seu-usuario/dreamdecoder/discussions
+- Email: seu-email@exemplo.com
 
 ---
 
 Instalação completa! 🎉 Agora você está pronto para começar a desenvolver.
+
+**Comandos mais usados:**
+```bash
+# Backend
+cd backend
+poetry install        # instalar deps
+poetry shell          # ativar ambiente
+poetry run python main.py  # executar
+poetry add biblioteca  # adicionar dep
+
+# Frontend
+cd frontend
+npm install           # instalar deps
+npm run dev          # executar dev server
+npm test             # testes
+```

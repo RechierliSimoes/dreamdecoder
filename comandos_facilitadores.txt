@@ -1,0 +1,242 @@
+# DreamDecoder Makefile
+# Comandos facilitadores para desenvolvimento
+
+.PHONY: help setup install clean dev test lint format docker
+
+# Variáveis
+PYTHON := python3
+POETRY := poetry
+NPM := npm
+
+# Cores
+BLUE := \033[0;34m
+GREEN := \033[0;32m
+YELLOW := \033[1;33m
+NC := \033[0m
+
+help: ## Mostra esta mensagem de ajuda
+	@echo "$(BLUE)DreamDecoder - Comandos Disponíveis$(NC)"
+	@echo ""
+	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "  $(GREEN)%-20s$(NC) %s\n", $$1, $$2}'
+	@echo ""
+
+# ==================== SETUP ====================
+
+setup: ## Setup completo do projeto (primeira vez)
+	@echo "$(BLUE)🚀 Iniciando setup completo...$(NC)"
+	@chmod +x scripts/setup.sh
+	@./scripts/setup.sh
+
+install: install-backend install-frontend ## Instala dependências (backend + frontend)
+
+install-backend: ## Instala dependências do backend
+	@echo "$(BLUE)📦 Instalando dependências do backend...$(NC)"
+	cd backend && $(POETRY) install
+
+install-frontend: ## Instala dependências do frontend
+	@echo "$(BLUE)📦 Instalando dependências do frontend...$(NC)"
+	cd frontend && $(NPM) install
+
+# ==================== DEVELOPMENT ====================
+
+dev: ## Inicia backend E frontend em paralelo
+	@echo "$(BLUE)🚀 Iniciando servidor de desenvolvimento...$(NC)"
+	@make -j2 dev-backend dev-frontend
+
+dev-backend: ## Inicia apenas o backend
+	@echo "$(GREEN)🐍 Iniciando backend...$(NC)"
+	cd backend && $(POETRY) run uvicorn backend.main:app --reload --host 0.0.0.0 --port 8000
+
+dev-frontend: ## Inicia apenas o frontend
+	@echo "$(GREEN)⚛️  Iniciando frontend...$(NC)"
+	cd frontend && $(NPM) run dev
+
+# ==================== TESTING ====================
+
+test: test-backend test-frontend ## Executa todos os testes
+
+test-backend: ## Executa testes do backend
+	@echo "$(BLUE)🧪 Testando backend...$(NC)"
+	cd backend && $(POETRY) run pytest
+
+test-frontend: ## Executa testes do frontend
+	@echo "$(BLUE)🧪 Testando frontend...$(NC)"
+	cd frontend && $(NPM) test
+
+test-coverage: ## Executa testes com coverage
+	@echo "$(BLUE)📊 Gerando relatório de coverage...$(NC)"
+	cd backend && $(POETRY) run pytest --cov --cov-report=html
+	@echo "$(GREEN)✅ Relatório em backend/htmlcov/index.html$(NC)"
+
+test-watch: ## Executa testes em modo watch
+	cd backend && $(POETRY) run pytest-watch
+
+# ==================== CODE QUALITY ====================
+
+lint: lint-backend lint-frontend ## Verifica código (linting)
+
+lint-backend: ## Lint do backend
+	@echo "$(BLUE)🔍 Linting backend...$(NC)"
+	cd backend && $(POETRY) run flake8 backend/
+	cd backend && $(POETRY) run mypy backend/
+
+lint-frontend: ## Lint do frontend
+	@echo "$(BLUE)🔍 Linting frontend...$(NC)"
+	cd frontend && $(NPM) run lint
+
+format: format-backend format-frontend ## Formata código
+
+format-backend: ## Formata código do backend
+	@echo "$(BLUE)✨ Formatando backend...$(NC)"
+	cd backend && $(POETRY) run black backend/
+	cd backend && $(POETRY) run isort backend/
+
+format-frontend: ## Formata código do frontend
+	@echo "$(BLUE)✨ Formatando frontend...$(NC)"
+	cd frontend && $(NPM) run format
+
+check: lint test ## Executa lint E testes
+
+# ==================== DATABASE ====================
+
+db-init: ## Inicializa banco de dados
+	@echo "$(BLUE)🗄️  Inicializando banco de dados...$(NC)"
+	cd backend && $(POETRY) run python -m backend.scripts.init_db
+
+db-migrate: ## Cria nova migration
+	@echo "$(BLUE)📝 Criando migration...$(NC)"
+	cd backend && $(POETRY) run alembic revision --autogenerate -m "$(msg)"
+
+db-upgrade: ## Aplica migrations
+	@echo "$(BLUE)⬆️  Aplicando migrations...$(NC)"
+	cd backend && $(POETRY) run alembic upgrade head
+
+db-downgrade: ## Reverte última migration
+	@echo "$(YELLOW)⬇️  Revertendo última migration...$(NC)"
+	cd backend && $(POETRY) run alembic downgrade -1
+
+db-reset: ## Reset completo do banco (CUIDADO!)
+	@echo "$(YELLOW)⚠️  Resetando banco de dados...$(NC)"
+	rm -f backend/dreamdecoder.db
+	@make db-upgrade
+
+# ==================== DOCKER ====================
+
+docker-build: ## Build das imagens Docker
+	@echo "$(BLUE)🐳 Building Docker images...$(NC)"
+	docker-compose build
+
+docker-up: ## Inicia containers
+	@echo "$(BLUE)🐳 Iniciando containers...$(NC)"
+	docker-compose up -d
+
+docker-down: ## Para containers
+	@echo "$(BLUE)🐳 Parando containers...$(NC)"
+	docker-compose down
+
+docker-logs: ## Mostra logs dos containers
+	docker-compose logs -f
+
+docker-ps: ## Lista containers
+	docker-compose ps
+
+# ==================== CLEANING ====================
+
+clean: ## Remove arquivos temporários
+	@echo "$(BLUE)🧹 Limpando arquivos temporários...$(NC)"
+	find . -type d -name "__pycache__" -exec rm -rf {} + 2>/dev/null || true
+	find . -type d -name ".pytest_cache" -exec rm -rf {} + 2>/dev/null || true
+	find . -type d -name ".mypy_cache" -exec rm -rf {} + 2>/dev/null || true
+	find . -type f -name "*.pyc" -delete
+	find . -type f -name "*.pyo" -delete
+	find . -type f -name ".coverage" -delete
+	rm -rf backend/htmlcov
+	rm -rf frontend/dist
+	rm -rf frontend/node_modules/.cache
+	@echo "$(GREEN)✅ Limpeza concluída$(NC)"
+
+clean-all: clean ## Remove TUDO (incluindo deps)
+	@echo "$(YELLOW)⚠️  Removendo todas as dependências...$(NC)"
+	rm -rf backend/.venv
+	rm -rf frontend/node_modules
+	@echo "$(GREEN)✅ Limpeza completa$(NC)"
+
+# ==================== UTILITIES ====================
+
+shell-backend: ## Abre shell Python do backend
+	cd backend && $(POETRY) shell
+
+shell-db: ## Abre shell do banco de dados
+	cd backend && $(POETRY) run python -c "from backend.models.database import engine; import IPython; IPython.embed()"
+
+deps-update: ## Atualiza dependências
+	@echo "$(BLUE)📦 Atualizando dependências...$(NC)"
+	cd backend && $(POETRY) update
+	cd frontend && $(NPM) update
+
+deps-audit: ## Verifica vulnerabilidades
+	@echo "$(BLUE)🔒 Auditando dependências...$(NC)"
+	cd backend && $(POETRY) audit || true
+	cd frontend && $(NPM) audit
+
+logs: ## Mostra logs do backend
+	tail -f backend/logs/dreamdecoder.log
+
+tree: ## Mostra árvore de diretórios
+	tree -L 3 -I 'node_modules|.venv|__pycache__|*.pyc|.git'
+
+# ==================== GIT ====================
+
+git-setup: ## Configura git hooks
+	cd backend && $(POETRY) run pre-commit install
+	@echo "$(GREEN)✅ Git hooks configurados$(NC)"
+
+git-status: ## Status detalhado do git
+	@echo "$(BLUE)📊 Git Status$(NC)"
+	@git status
+	@echo ""
+	@echo "$(BLUE)📝 Últimos commits$(NC)"
+	@git log --oneline -5
+
+# ==================== INFO ====================
+
+info: ## Mostra informações do projeto
+	@echo "$(BLUE)DreamDecoder - Informações do Projeto$(NC)"
+	@echo ""
+	@echo "$(GREEN)Python:$(NC)      $$($(PYTHON) --version)"
+	@echo "$(GREEN)Poetry:$(NC)      $$($(POETRY) --version)"
+	@echo "$(GREEN)Node:$(NC)        $$(node --version)"
+	@echo "$(GREEN)npm:$(NC)         $$($(NPM) --version)"
+	@echo ""
+	@echo "$(GREEN)Backend:$(NC)     backend/"
+	@echo "$(GREEN)Frontend:$(NC)    frontend/"
+	@echo "$(GREEN)Hardware:$(NC)    hardware/"
+	@echo "$(GREEN)ML:$(NC)          ml/"
+	@echo ""
+	@if [ -d "backend/.venv" ]; then \
+		echo "$(GREEN)✅ Backend venv:$(NC) Instalado"; \
+	else \
+		echo "$(YELLOW)⚠️  Backend venv:$(NC) Não instalado (execute 'make install-backend')"; \
+	fi
+	@if [ -d "frontend/node_modules" ]; then \
+		echo "$(GREEN)✅ Frontend deps:$(NC) Instalado"; \
+	else \
+		echo "$(YELLOW)⚠️  Frontend deps:$(NC) Não instalado (execute 'make install-frontend')"; \
+	fi
+
+# ==================== PRODUCTION ====================
+
+build: ## Build para produção
+	@echo "$(BLUE)🏗️  Building para produção...$(NC)"
+	cd backend && $(POETRY) build
+	cd frontend && $(NPM) run build
+	@echo "$(GREEN)✅ Build completo$(NC)"
+
+deploy-check: ## Verifica se está pronto para deploy
+	@echo "$(BLUE)✅ Verificando pré-requisitos de deploy...$(NC)"
+	@make lint
+	@make test
+	@echo "$(GREEN)✅ Pronto para deploy!$(NC)"
+
+# Default target
+.DEFAULT_GOAL := help
